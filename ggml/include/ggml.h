@@ -260,7 +260,9 @@ extern "C" {
         GGML_TYPE_Q1_0    = 41,
         GGML_TYPE_Q2_0    = 42,
         GGML_TYPE_F8_E4M3 = 43,
-        GGML_TYPE_COUNT   = 44,
+        GGML_TYPE_NF4DQ    = 100, // NF4 + double quantisation, 4.1562 bpw
+        GGML_TYPE_NF4DQ512 = 101, // same, 512-weight superblock, 4.1875 bpw
+        GGML_TYPE_COUNT   = 102,
     };
 
     // [TAG_GGML_PREC]
@@ -317,6 +319,8 @@ extern "C" {
         GGML_FTYPE_MOSTLY_Q1_0    = 27, // except 1d tensors
         GGML_FTYPE_MOSTLY_Q2_0    = 28, // except 1d tensors
         GGML_FTYPE_MOSTLY_F8_E4M3 = 29, // except 1d tensors
+        GGML_FTYPE_MOSTLY_NF4DQ   = 30, // except 1d tensors
+        GGML_FTYPE_MOSTLY_NF4DQ512 = 31, // except 1d tensors
     };
 
     // available tensor operations:
