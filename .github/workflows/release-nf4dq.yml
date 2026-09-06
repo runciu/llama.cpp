@@ -18,6 +18,7 @@ permissions:
 jobs:
   macos-arm64:
     runs-on: macos-14       # Apple Silicon
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +49,7 @@ jobs:
 
   linux-cpu:
     runs-on: ubuntu-22.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -73,17 +75,18 @@ jobs:
 
   linux-cuda:
     runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    # The official CUDA image ships nvcc and cuBLAS already. Installing the
+    # toolkit at runtime is slower and depends on a third-party action that
+    # changes its package naming between versions.
+    container: nvidia/cuda:12.4.1-devel-ubuntu22.04
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: Jimver/cuda-toolkit@v0.2.19
-        with:
-          cuda: '12.4.1'
-          method: network
-          sub-packages: '["nvcc","cudart","cublas","cublas-dev"]'
-
       - name: Dependencies
-        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
+        run: |
+          apt-get update
+          apt-get install -y git cmake build-essential libcurl4-openssl-dev
+
+      - uses: actions/checkout@v4
 
       - name: Build
         run: |
@@ -109,6 +112,7 @@ jobs:
 
   windows-cuda:
     runs-on: windows-2022
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -122,7 +126,7 @@ jobs:
         shell: cmd
         run: |
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DLLAMA_CURL=OFF ^
-                -DCMAKE_CUDA_ARCHITECTURES="75;80;86;89;90"
+                -DCMAKE_CUDA_ARCHITECTURES="86;89"
           cmake --build build --config Release --target llama-server llama-quantize llama-bench
 
       - name: Package
@@ -142,6 +146,7 @@ jobs:
 
   windows-cpu:
     runs-on: windows-2022
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -166,11 +171,18 @@ jobs:
 
   release:
     needs: [macos-arm64, linux-cpu, linux-cuda, windows-cpu, windows-cuda]
+    # Publish whatever succeeded. Holding every platform hostage to the
+    # slowest, most fragile build helps nobody: a working Mac binary should
+    # ship even while a Windows CUDA job is being fixed.
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+
+      - name: What built
+        run: find dist -name '*.tar.gz' -o -name '*.zip' | sort
 
       - uses: softprops/action-gh-release@v2
         with:
