@@ -31,7 +31,7 @@ jobs:
           # exist on a machine without Homebrew, and the binary then refuses
           # to start with a dyld error. CIU downloads models itself, so
           # llama-server never needs curl.
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF
           cmake --build build -j$(sysctl -n hw.ncpu) --target llama-server llama-quantize llama-bench
 
       - name: Check it runs
@@ -76,7 +76,7 @@ jobs:
         run: |
           # CURL off: it is a runtime dependency the user would have to have
           # installed, and CIU does its own downloading.
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF
           cmake --build build -j$(nproc) --target llama-server llama-quantize llama-bench
 
       - name: Package
@@ -85,6 +85,13 @@ jobs:
           cp build/bin/llama-server build/bin/llama-quantize build/bin/llama-bench out/
           cp build/bin/*.so out/ 2>/dev/null || true
           tar -czf llama-server-linux-x64-cpu.tar.gz -C out .
+
+      - name: Check the packaged copy has no surprising dependencies
+        run: |
+          # Anything outside the base system means the user needs to have
+          # installed it. ldd lists what the loader will look for.
+          ldd out/llama-server | grep -v "linux-vdso\|ld-linux\|libc\.\|libm\.\|libgcc\|libstdc++\|libpthread\|libdl\|librt\|=> /lib\|=> /usr/lib" || true
+          ldd out/llama-server
 
       - uses: actions/upload-artifact@v4
         with:
@@ -111,7 +118,7 @@ jobs:
           # Several architectures in one binary, covering Turing through
           # Hopper. The trailing 90-real plus PTX means future cards JIT
           # rather than fail. This is why the binary is large.
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DLLAMA_CURL=OFF \
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF \
                 -DCMAKE_CUDA_ARCHITECTURES="80;86;89"
           cmake --build build -j$(nproc) --target llama-server llama-quantize llama-bench
 
@@ -143,7 +150,7 @@ jobs:
       - name: Build
         shell: cmd
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DLLAMA_CURL=OFF ^
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF ^
                 -DCMAKE_CUDA_ARCHITECTURES="86;89"
           cmake --build build --config Release --target llama-server llama-quantize llama-bench
 
@@ -171,7 +178,7 @@ jobs:
       - name: Build
         shell: cmd
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF
           cmake --build build --config Release --target llama-server llama-quantize llama-bench
 
       - name: Package
