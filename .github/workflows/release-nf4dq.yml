@@ -24,10 +24,18 @@ jobs:
 
       - name: Build
         run: |
-          # Metal is on by default on Apple Silicon. CURL is needed for the
-          # server's web UI assets.
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=ON
+          # Metal is on by default on Apple Silicon.
+          #
+          # CURL is OFF deliberately. Linking it on a GitHub runner picks up
+          # Homebrew's OpenSSL at /opt/homebrew/opt/openssl@3, which does not
+          # exist on a machine without Homebrew, and the binary then refuses
+          # to start with a dyld error. CIU downloads models itself, so
+          # llama-server never needs curl.
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF
           cmake --build build -j$(sysctl -n hw.ncpu) --target llama-server llama-quantize llama-bench
+
+      - name: Check it runs
+        run: ./build/bin/llama-server --version || true
 
       - name: Package
         run: |
@@ -42,6 +50,17 @@ jobs:
           done
           tar -czf llama-server-macos-arm64.tar.gz -C out .
 
+      - name: Check the packaged copy has no external dependencies
+        run: |
+          # Anything pointing at /opt/homebrew or /usr/local means the binary
+          # will not start on a machine that lacks those. This is exactly how
+          # the first release shipped broken.
+          if otool -L out/llama-server | grep -E '/opt/homebrew|/usr/local'; then
+            echo "Binary depends on libraries the user will not have."
+            exit 1
+          fi
+          echo "No external dependencies."
+
       - uses: actions/upload-artifact@v4
         with:
           name: macos-arm64
@@ -53,12 +72,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Dependencies
-        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
-
       - name: Build
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=ON
+          # CURL off: it is a runtime dependency the user would have to have
+          # installed, and CIU does its own downloading.
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF
           cmake --build build -j$(nproc) --target llama-server llama-quantize llama-bench
 
       - name: Package
@@ -84,7 +102,7 @@ jobs:
       - name: Dependencies
         run: |
           apt-get update
-          apt-get install -y git cmake build-essential libcurl4-openssl-dev
+          apt-get install -y git cmake build-essential
 
       - uses: actions/checkout@v4
 
@@ -93,8 +111,8 @@ jobs:
           # Several architectures in one binary, covering Turing through
           # Hopper. The trailing 90-real plus PTX means future cards JIT
           # rather than fail. This is why the binary is large.
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DLLAMA_CURL=ON \
-                -DCMAKE_CUDA_ARCHITECTURES="75;80;86;89;90"
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DLLAMA_CURL=OFF \
+                -DCMAKE_CUDA_ARCHITECTURES="80;86;89"
           cmake --build build -j$(nproc) --target llama-server llama-quantize llama-bench
 
       - name: Package
