@@ -29,6 +29,13 @@ function(ggml_add_cpu_backend_variant_impl tag_name)
     list (APPEND GGML_CPU_SOURCES
         ggml-cpu/ggml-cpu.c
         ggml-cpu/ggml-cpu.cpp
+        # ggml_vec_dot_nf4dq_q8_0 is referenced from ggml-cpu.c's type traits
+        # table. The definition also compiles into ggml-base, but MSVC resolves
+        # every symbol at link time and will not reach across to another DLL,
+        # so ggml-cpu.dll fails with LNK2001 unless it has its own copy.
+        # ELF and Mach-O resolve this lazily, which is why only Windows broke.
+        ggml-nf4dq.c
+        ggml-nf4dq.h
         ggml-cpu/repack.cpp
         ggml-cpu/repack.h
         ggml-cpu/hbm.cpp
