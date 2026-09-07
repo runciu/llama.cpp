@@ -100,7 +100,7 @@ jobs:
 
   linux-cuda:
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     # The official CUDA image ships nvcc and cuBLAS already. Installing the
     # toolkit at runtime is slower and depends on a third-party action that
     # changes its package naming between versions.
@@ -119,7 +119,7 @@ jobs:
           # Hopper. The trailing 90-real plus PTX means future cards JIT
           # rather than fail. This is why the binary is large.
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF \
-                -DCMAKE_CUDA_ARCHITECTURES="86;89"
+                -DCMAKE_CUDA_ARCHITECTURES="75;86;89"
           cmake --build build -j$(nproc) --target llama-server llama-quantize llama-bench
 
       - name: Package
@@ -137,7 +137,7 @@ jobs:
 
   windows-cuda:
     runs-on: windows-2022
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
@@ -151,7 +151,7 @@ jobs:
         shell: cmd
         run: |
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF ^
-                -DCMAKE_CUDA_ARCHITECTURES="89"
+                -DCMAKE_CUDA_ARCHITECTURES="75;86;89"
           cmake --build build --config Release --target llama-server llama-quantize llama-bench
 
       - name: Package
