@@ -778,7 +778,7 @@ void dequantize_nf4dq(device const block_nf4dq * xb, short il, thread type4x4 & 
     for (short k = 0; k < 16; ++k) {
         const uint8_t byte = qs[k];
         const uint8_t idx  = high ? (byte >> 4) : (byte & 0x0F);
-        reg[k / 4][k % 4]  = scale * kvalues_nf4dq_f[idx];
+        reg[k / 4][k % 4]  = (typename value_type<type4x4>::type) (scale * kvalues_nf4dq_f[idx]);
     }
 }
 
