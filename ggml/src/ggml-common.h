@@ -475,6 +475,23 @@ typedef struct {
 } block_nf4dq;
 static_assert(sizeof(block_nf4dq) == QK_NF4DQ/2 + NF4DQ_NSUB/2 + sizeof(ggml_half) + 2, "wrong nf4dq block size/padding");
 
+// The same format over half a superblock, for tensors 1024 cannot divide.
+// Narrow mixture-of-experts tensors are the reason: Qwen4-35B-A3B's
+// ffn_down_exps rows are 512 wide, and a third of the expert weights sit in
+// them. Sub-block size, codebooks, packing and scale handling are unchanged;
+// only the number of sub-blocks per superblock differs, so one encoder serves
+// both. One fp16 super-scale now covers 512 weights rather than 1024, which
+// is the whole of the cost: 268 bytes / 512 weights = 4.1875 bpw.
+#define QK_NF4DQ512    512
+#define NF4DQ512_NSUB (QK_NF4DQ512 / NF4DQ_SUB)
+typedef struct {
+    uint8_t   qs[QK_NF4DQ512/2];
+    uint8_t   sc[NF4DQ512_NSUB/2];
+    ggml_half d;
+    uint8_t   pad[2];
+} block_nf4dq512;
+static_assert(sizeof(block_nf4dq512) == QK_NF4DQ512/2 + NF4DQ512_NSUB/2 + sizeof(ggml_half) + 2, "wrong nf4dq512 block size/padding");
+
 #endif // GGML_COMMON_DECL
 #endif // GGML_COMMON_DECL
 

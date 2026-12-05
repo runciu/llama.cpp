@@ -103,6 +103,23 @@ float nf4dq_roundtrip_error(const float * x, int64_t k);
 size_t quantize_nf4dq(const float * NF4DQ_RESTRICT src, void * NF4DQ_RESTRICT dst,
                       int64_t nrow, int64_t n_per_row);
 
+// The 512-weight superblock. Same codebooks, same sub-block layout, same
+// encoder; one fp16 super-scale covers 512 weights instead of 1024, so the
+// format costs 4.1875 bpw rather than 4.1562. It exists for tensors whose
+// rows 1024 does not divide, which in practice means mixture-of-experts
+// down-projections: Qwen4-35B-A3B's are 512 wide.
+//   k must be a multiple of QK_NF4DQ512.
+void   quantize_row_nf4dq512_ref(const float * NF4DQ_RESTRICT x, block_nf4dq512 * NF4DQ_RESTRICT y, int64_t k);
+void   dequantize_row_nf4dq512  (const block_nf4dq512 * NF4DQ_RESTRICT x, float * NF4DQ_RESTRICT y, int64_t k);
+float  nf4dq512_roundtrip_error (const float * x, int64_t k);
+size_t quantize_nf4dq512(const float * NF4DQ_RESTRICT src, void * NF4DQ_RESTRICT dst,
+                         int64_t nrow, int64_t n_per_row);
+
+// Declared here so ggml-cpu can resolve them at link time without each
+// translation unit re-declaring the signature.
+void ggml_vec_dot_nf4dq_q8_0   (int n, float * NF4DQ_RESTRICT s, size_t bs, const void * NF4DQ_RESTRICT vx, size_t bx, const void * NF4DQ_RESTRICT vy, size_t by, int nrc);
+void ggml_vec_dot_nf4dq512_q8_0(int n, float * NF4DQ_RESTRICT s, size_t bs, const void * NF4DQ_RESTRICT vx, size_t bx, const void * NF4DQ_RESTRICT vy, size_t by, int nrc);
+
 #ifdef __cplusplus
 }
 #endif
