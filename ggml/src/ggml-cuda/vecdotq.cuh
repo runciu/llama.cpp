@@ -1408,11 +1408,15 @@ static const __device__ float kscales_nf4dq[16] = {
 #define VDR_NF4DQ_Q8_1_MMVQ 4
 #define VDR_NF4DQ_Q8_1_MMQ  4
 
-static __device__ __forceinline__ float vec_dot_nf4dq_q8_1(
+// Templated on the block type: the arithmetic below is entirely sub-block
+// local, so 512- and 1024-weight superblocks differ only in the struct the
+// pointers walk over.
+template <typename block_t>
+static __device__ __forceinline__ float vec_dot_nf4dq_impl(
     const void * __restrict__ vbq, const block_q8_1 * __restrict__ bq8_1,
     const int & kbx, const int & iqs) {
 
-    const block_nf4dq * bq = (const block_nf4dq *) vbq + kbx;
+    const block_t * bq = (const block_t *) vbq + kbx;
 
     // iqs advances 4 ints (32 nibbles, 32 weights) per sub-block, so iqs/4 is
     // both the sub-block index and the q8_1 block index.
@@ -1438,6 +1442,21 @@ static __device__ __forceinline__ float vec_dot_nf4dq_q8_1(
     // encoder, so there is no division here.
     const float d = __half2float(bq->d) * __low2float(bq8_1[s].ds);
     return d * kscales_nf4dq[si] * sumi;
+}
+
+static __device__ __forceinline__ float vec_dot_nf4dq_q8_1(
+    const void * __restrict__ vbq, const block_q8_1 * __restrict__ bq8_1,
+    const int & kbx, const int & iqs) {
+    return vec_dot_nf4dq_impl<block_nf4dq>(vbq, bq8_1, kbx, iqs);
+}
+
+#define VDR_NF4DQ512_Q8_1_MMVQ 4
+#define VDR_NF4DQ512_Q8_1_MMQ  4
+
+static __device__ __forceinline__ float vec_dot_nf4dq512_q8_1(
+    const void * __restrict__ vbq, const block_q8_1 * __restrict__ bq8_1,
+    const int & kbx, const int & iqs) {
+    return vec_dot_nf4dq_impl<block_nf4dq512>(vbq, bq8_1, kbx, iqs);
 }
 
 #define VDR_IQ4_NL_Q8_1_MMVQ 2

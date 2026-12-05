@@ -246,19 +246,22 @@ static const __device__ float knf4dq_scale[16] = {
     0.5505f, 0.5998f, 0.6500f, 0.7036f, 0.7624f, 0.8286f, 0.9051f, 1.0000f,
 };
 
-template<typename dst_t>
-static __global__ void dequantize_block_nf4dq(const void * __restrict__ vx,
-                                              dst_t * __restrict__ yy) {
+// One body for both superblock sizes. Everything here is sub-block local;
+// nsub is the only thing that differs, so it is a template parameter rather
+// than a second kernel that can drift from this one.
+template<typename dst_t, typename block_t, int nsub, int qk>
+static __global__ void dequantize_block_nf4dq_impl(const void * __restrict__ vx,
+                                                   dst_t * __restrict__ yy) {
     const int64_t i = blockIdx.x;                    // superblock
-    const block_nf4dq * x = (const block_nf4dq *) vx + i;
-    dst_t * y = yy + i * QK_NF4DQ;
+    const block_t * x = (const block_t *) vx + i;
+    dst_t * y = yy + i * qk;
 
     // d already carries the /127 folded in by the encoder, so there is no
     // division on this path. See ggml-nf4dq.c.
     const float d = __half2float(x->d);
 
     const int s = threadIdx.x;                       // one sub-block per thread
-    if (s >= NF4DQ_NSUB) return;
+    if (s >= nsub) return;
 
     const uint8_t sbyte = x->sc[s >> 1];
     const uint8_t si    = (s & 1) ? (sbyte >> 4) : (sbyte & 0x0F);
@@ -432,9 +435,18 @@ template<typename dst_t>
 static void dequantize_row_nf4dq_cuda(const void * vx, dst_t * y,
                                       const int64_t k, cudaStream_t stream) {
     const int nb = (k + QK_NF4DQ - 1) / QK_NF4DQ;
-    // 32 threads, one per sub-block. Not 32 because that is ggml's habit:
-    // NF4DQ_NSUB happens to be 32 as well, so the two coincide.
-    dequantize_block_nf4dq<<<nb, NF4DQ_NSUB, 0, stream>>>(vx, y);
+    // One thread per sub-block, so 32 here. That it matches ggml's usual
+    // launch width is a coincidence, not the reason.
+    dequantize_block_nf4dq_impl<dst_t, block_nf4dq, NF4DQ_NSUB, QK_NF4DQ>
+        <<<nb, NF4DQ_NSUB, 0, stream>>>(vx, y);
+}
+
+template<typename dst_t>
+static void dequantize_row_nf4dq512_cuda(const void * vx, dst_t * y,
+                                         const int64_t k, cudaStream_t stream) {
+    const int nb = (k + QK_NF4DQ512 - 1) / QK_NF4DQ512;
+    dequantize_block_nf4dq_impl<dst_t, block_nf4dq512, NF4DQ512_NSUB, QK_NF4DQ512>
+        <<<nb, NF4DQ512_NSUB, 0, stream>>>(vx, y);
 }
 
 template<typename dst_t>
@@ -615,6 +627,8 @@ to_bf16_cuda_t ggml_get_to_bf16_cuda(ggml_type type) {
             return dequantize_row_iq1_m_cuda;
         case GGML_TYPE_NF4DQ:
             return dequantize_row_nf4dq_cuda;
+        case GGML_TYPE_NF4DQ512:
+            return dequantize_row_nf4dq512_cuda;
         case GGML_TYPE_IQ4_NL:
             return dequantize_row_iq4_nl_cuda;
         case GGML_TYPE_IQ4_XS:
@@ -679,6 +693,8 @@ to_fp16_cuda_t ggml_get_to_fp16_cuda(ggml_type type) {
             return dequantize_row_iq1_m_cuda;
         case GGML_TYPE_NF4DQ:
             return dequantize_row_nf4dq_cuda;
+        case GGML_TYPE_NF4DQ512:
+            return dequantize_row_nf4dq512_cuda;
         case GGML_TYPE_IQ4_NL:
             return dequantize_row_iq4_nl_cuda;
         case GGML_TYPE_IQ4_XS:
@@ -740,6 +756,8 @@ to_fp32_cuda_t ggml_get_to_fp32_cuda(ggml_type type) {
             return dequantize_row_iq1_m_cuda;
         case GGML_TYPE_NF4DQ:
             return dequantize_row_nf4dq_cuda;
+        case GGML_TYPE_NF4DQ512:
+            return dequantize_row_nf4dq512_cuda;
         case GGML_TYPE_IQ4_NL:
             return dequantize_row_iq4_nl_cuda;
         case GGML_TYPE_IQ4_XS:
