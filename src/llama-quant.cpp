@@ -477,6 +477,12 @@ static ggml_type fallback_type_for(const ggml_type target_type) {
         case GGML_TYPE_Q4_K:   return GGML_TYPE_Q5_0;
         case GGML_TYPE_Q5_K:   return GGML_TYPE_Q5_1;
         case GGML_TYPE_Q6_K:   return GGML_TYPE_Q8_0;
+        // NF4DQ's 1024-weight superblock does not divide narrow rows. Narrow
+        // mixture-of-experts down-projections are the common case: Qwen4-35B-A3B's
+        // are 512 wide and hold a third of the expert weights. The 512 variant is
+        // the same format, so this costs 0.031 bpw rather than changing format.
+        case GGML_TYPE_NF4DQ:    return GGML_TYPE_NF4DQ512;
+        case GGML_TYPE_NF4DQ512: return GGML_TYPE_Q4_K;
         default:
             if (ggml_blck_size(target_type) <= 32) { return GGML_TYPE_COUNT; } // nothing smaller to demote to
             throw std::runtime_error(format("no tensor type fallback is defined for type %s", ggml_type_name(target_type)));
@@ -3193,6 +3199,7 @@ ggml_type llama_ftype_get_default_type(const llama_ftype ftype) {
         case LLAMA_FTYPE_MOSTLY_IQ1_M:   return GGML_TYPE_IQ1_M;
         case LLAMA_FTYPE_MOSTLY_IQ4_NL:  return GGML_TYPE_IQ4_NL;
         case LLAMA_FTYPE_MOSTLY_NF4DQ:   return GGML_TYPE_NF4DQ;
+        case LLAMA_FTYPE_MOSTLY_NF4DQ512: return GGML_TYPE_NF4DQ512;
         case LLAMA_FTYPE_MOSTLY_IQ4_XS:  return GGML_TYPE_IQ4_XS;
         case LLAMA_FTYPE_MOSTLY_IQ3_S:
         case LLAMA_FTYPE_MOSTLY_IQ3_M:   return GGML_TYPE_IQ3_S;

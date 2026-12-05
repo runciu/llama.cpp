@@ -5762,6 +5762,10 @@ bool ggml_validate_row_data(enum ggml_type type, const void * data, size_t nbyte
                 // value 0..15 is a legal codebook entry by construction.
                 VALIDATE_ROW_DATA_D_F16_IMPL(block_nf4dq, data, nb);
             } break;
+        case GGML_TYPE_NF4DQ512:
+            {
+                VALIDATE_ROW_DATA_D_F16_IMPL(block_nf4dq512, data, nb);
+            } break;
 
         case GGML_TYPE_I8:
         case GGML_TYPE_I16:
