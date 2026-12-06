@@ -109,6 +109,11 @@
 #define N_R0_NF4DQ 2
 #define N_SG_NF4DQ 2
 
+// Same launch shape as NF4DQ: the superblock size changes how many lanes have
+// work, not how many rows a threadgroup covers.
+#define N_R0_NF4DQ512 2
+#define N_SG_NF4DQ512 2
+
 // function constants offsets
 #define FC_FLASH_ATTN_EXT_PAD          100
 #define FC_FLASH_ATTN_EXT_BLK          200

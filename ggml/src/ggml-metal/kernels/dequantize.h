@@ -782,6 +782,29 @@ void dequantize_nf4dq(device const block_nf4dq * xb, short il, thread type4x4 & 
     }
 }
 
+// Identical to dequantize_nf4dq: il indexes sub-blocks and every
+// constant below is sub-block local, so the superblock size does not
+// appear. Only the struct being walked differs.
+template <typename type4x4>
+void dequantize_nf4dq512(device const block_nf4dq512 * xb, short il, thread type4x4 & reg) {
+    const short s    = il >> 1;          // sub-block, 0..31
+    const short high = il & 1;           // 0 = low nibbles, 1 = high nibbles
+
+    const uint8_t sbyte = xb->sc[s >> 1];
+    const uint8_t si    = (s & 1) ? (sbyte >> 4) : (sbyte & 0x0F);
+
+    // d already carries the folded /127
+    const float scale = (float) xb->d * kvalues_nf4dq_scale_f[si];
+
+    device const uint8_t * qs = xb->qs + s * (NF4DQ_SUB / 2);
+
+    for (short k = 0; k < 16; ++k) {
+        const uint8_t byte = qs[k];
+        const uint8_t idx  = high ? (byte >> 4) : (byte & 0x0F);
+        reg[k / 4][k % 4]  = (typename value_type<type4x4>::type) (scale * kvalues_nf4dq_f[idx]);
+    }
+}
+
 template <typename type4x4>
 void dequantize_tq2_0(device const block_tq2_0 * xb, short il, thread type4x4 & reg) {
     device const uint8_t * qs = xb->qs;
