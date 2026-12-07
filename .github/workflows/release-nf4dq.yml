@@ -221,7 +221,7 @@ jobs:
             These are what the CIU installer downloads. Nothing here needs to
             be fetched by hand.
 
-            **NF4DQ is registered as ggml type 43**, which exists only in this
+            **NF4DQ is ggml type 100 and NF4DQ512 is type 101**, which exist only in this
             fork. GGUFs quantised with it will not load correctly in stock
             llama.cpp.
 
